@@ -1,0 +1,19 @@
+---
+title: "1 — What Is a Language Model?"
+format: html
+---
+
+## Goal
+
+Build a very simple language model in R and use it to generate text.
+
+We will start without neural networks, embeddings, or transformers.
+
+The purpose is to understand the fundamental problem that all language
+models are trying to solve:
+
+$$
+P(\text{next token} \mid \text{previous tokens})
+$$
+
+## Our first model
