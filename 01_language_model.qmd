@@ -1,19 +1,764 @@
 ---
-title: "1 — What Is a Language Model?"
-format: html
+execute:
+  echo: true
+  warning: false
+format:
+  html:
+    code-fold: false
+    toc: true
+subtitle: Building an LLM from Scratch in R
+title: 1 --- What Is a Language Model?
 ---
 
 ## Goal
 
-Build a very simple language model in R and use it to generate text.
+In this lesson, we will build a very simple language model in R and use
+it to generate text.
 
-We will start without neural networks, embeddings, or transformers.
-
-The purpose is to understand the fundamental problem that all language
-models are trying to solve:
+We will deliberately start **without neural networks, embeddings, or
+transformers**. The goal is to understand the fundamental problem that
+all language models are trying to solve:
 
 $$
 P(\text{next token} \mid \text{previous tokens})
 $$
 
-## Our first model
+By the end of this lesson, you will have trained a small **bigram
+language model** and used it to generate new text.
+
+> **How to use this workbook**
+>
+> Work from top to bottom. Run one R chunk at a time. At the "Try it"
+> and "Stop and think" sections, pause before moving on. The point is to
+> understand what the model is doing, not merely to get the code to run.
+
+------------------------------------------------------------------------
+
+## 1. Training text
+
+A language model learns patterns from text. We'll start with an
+intentionally tiny corpus so that we can inspect exactly what the model
+learns.
+
+\`\`\`{r} text \<- paste( "malaria cases increased during the rainy
+season", "malaria cases decreased during the dry season", "malaria
+transmission increased during the rainy season", "malaria transmission
+decreased during the dry season", "cases increased during the rainy
+season", "cases decreased during the dry season" )
+
+text
+
+
+    At this point, nothing resembling AI has happened. `text` is simply one
+    character string containing our training corpus.
+
+    ### Stop and think
+
+    Why use such a tiny, repetitive corpus?
+
+    With a real corpus containing millions of words, it would be difficult to tell
+    whether our code was doing what we thought it was doing. Here we can calculate
+    many of the expected results ourselves.
+
+    ---
+
+    ## 2. Turn text into tokens
+
+    A language model operates on **tokens**, not directly on a block of text.
+
+    For our first model, we'll make the simplifying assumption that every word is
+    one token.
+
+    ```{r}
+    tokens <- strsplit(text, "\\s+")[[1]]
+
+    tokens
+    length(tokens)
+
+The transformation looks roughly like this:
+
+``` text
+"malaria cases increased during the rainy season"
+
+                    ↓ tokenization
+
+"malaria"
+"cases"
+"increased"
+"during"
+"the"
+"rainy"
+"season"
+```
+
+Real LLMs generally do **not** use one whole word per token. We will
+examine real tokenization in Lesson 2.
+
+### Try it
+
+Look at the vocabulary in our corpus:
+
+`{r} sort(unique(tokens))`
+
+And count how often each token occurs:
+
+`{r} sort(table(tokens), decreasing = TRUE)`
+
+------------------------------------------------------------------------
+
+## 3. Observe consecutive tokens
+
+Our first model will use only the current token to predict the next
+token.
+
+Create pairs of consecutive tokens:
+
+\`\`\`{r} pairs \<- data.frame( current = head(tokens, -1), next_token =
+tail(tokens, -1) )
+
+head(pairs, 15)
+
+
+    The first few rows should represent transitions such as:
+
+    ```text
+    malaria   → cases
+    cases     → increased
+    increased → during
+    during    → the
+    the       → rainy
+    rainy     → season
+
+Our training data also contains both:
+
+``` text
+cases → increased
+cases → decreased
+```
+
+So instead of asking:
+
+> What word comes after `cases`?
+
+we can ask:
+
+> What is the probability of each possible next token given `cases`?
+
+Mathematically, our model estimates
+
+$$
+P(w_{t+1}\mid w_t)
+$$
+
+where $w_t$ is the current token and $w_{t+1}$ is the next token.
+
+------------------------------------------------------------------------
+
+## 4. Count transitions
+
+First count how often every observed transition occurs.
+
+\`\`\`{r} counts \<- as.data.frame(
+table(pairs$current, pairs$next_token) )
+
+names(counts) \<- c("current", "next_token", "n")
+
+# Remove combinations that never occurred.
+
+counts \<- counts\[counts\$n \> 0, \]
+
+counts
+
+
+    The `n` column tells us how many times each transition appeared in the training
+    corpus.
+
+    ---
+
+    ## 5. Convert counts into probabilities
+
+    For every current token, divide each transition count by the total number of
+    transitions beginning with that token.
+
+    ```{r}
+    counts$probability <- ave(
+      counts$n,
+      counts$current,
+      FUN = function(x) x / sum(x)
+    )
+
+    counts
+
+### Try it
+
+Inspect what the model learned for three tokens:
+
+`{r} subset(counts, current == "malaria") subset(counts, current == "cases") subset(counts, current == "the")`
+
+You should find approximately:
+
+$$
+P(\text{cases}\mid\text{malaria}) = 0.5
+$$
+
+$$
+P(\text{transmission}\mid\text{malaria}) = 0.5
+$$
+
+Likewise, `cases` can be followed by `increased` or `decreased`, and
+`the` can be followed by `rainy` or `dry`.
+
+### Important idea
+
+At this point, you have **trained a language model**.
+
+It is an extremely primitive one---a **bigram language model**---but its
+parameters were estimated from training data rather than being
+explicitly programmed as language rules.
+
+Its model is:
+
+$$
+P(\text{next token}\mid\text{current token})
+$$
+
+Modern LLMs solve a much more sophisticated version of the same
+next-token prediction problem.
+
+------------------------------------------------------------------------
+
+## 6. Sample a next token
+
+A language model gives us a **probability distribution** over possible
+next tokens.
+
+We'll write a function that samples from that distribution.
+
+\`\`\`{r} next_word \<- function(word, model = counts) {
+
+choices \<- subset(model, current == word)
+
+if (nrow(choices) == 0) { return(NA_character\_) }
+
+sample( choices$next_token,
+    size = 1,
+    prob = choices$probability ) }
+
+
+    Running the chunk above **defines the function**. It does not produce visible
+    output.
+
+    Now call the function:
+
+    ```{r}
+    next_word("malaria")
+
+### Try it
+
+Run the following chunk several times:
+
+`{r} next_word("malaria") next_word("cases") next_word("the")`
+
+The results can change from run to run because we are **sampling**
+rather than always choosing the most probable continuation.
+
+### A useful R detail
+
+The object `choices` exists only inside `next_word()` while that
+function is running. This is why running the `sample()` lines by
+themselves would produce:
+
+``` text
+object 'choices' not found
+```
+
+This is an example of a function's **local environment**.
+
+------------------------------------------------------------------------
+
+## 7. Generate a sequence
+
+Now we can make the output of one prediction become the input for the
+next.
+
+\`\`\`{r} generate \<- function(start, n = 15, model = counts) {
+
+words \<- start current \<- start
+
+for (i in seq_len(n - 1)) {
+
+    next_token <- next_word(current, model)
+
+    if (is.na(next_token)) {
+      break
+    }
+
+    words <- c(words, next_token)
+    current <- next_token
+
+}
+
+paste(words, collapse = " ") }
+
+
+    Try generating several sequences:
+
+    ```{r}
+    generate("malaria", 15)
+    generate("malaria", 15)
+    generate("malaria", 15)
+
+### Stop and think
+
+Look at the generated text before continuing.
+
+1.  Does it contain combinations that never appeared as complete
+    sentences in the training corpus?
+2.  Does it nevertheless tend to look locally plausible?
+3.  What happens after the word `season`?
+
+------------------------------------------------------------------------
+
+## 8. A problem with our training corpus
+
+Recall how we created the corpus:
+
+``` r
+text <- paste(
+  "malaria cases increased during the rainy season",
+  "malaria cases decreased during the dry season",
+  ...
+)
+```
+
+`paste()` joined all six sentences into **one continuous stream**.
+
+Consequently, our model saw transitions across sentence boundaries.
+Inspect what it learned after `season`:
+
+`{r} subset(counts, current == "season")`
+
+It may believe transitions such as
+
+``` text
+season → malaria
+season → cases
+```
+
+are meaningful language patterns.
+
+They are artifacts of the way we constructed the training data.
+
+------------------------------------------------------------------------
+
+## 9. Represent sentence boundaries
+
+Language models need some way to represent structural boundaries. Let's
+explicitly insert an end-of-sequence token, `<EOS>`, between our
+sentences.
+
+This time, store the corpus as separate sentences.
+
+\`\`\`{r} sentences \<- c( "malaria cases increased during the rainy
+season", "malaria cases decreased during the dry season", "malaria
+transmission increased during the rainy season", "malaria transmission
+decreased during the dry season", "cases increased during the rainy
+season", "cases decreased during the dry season" )
+
+sentences
+
+
+    Add `<EOS>` to each sentence and combine them:
+
+    ```{r}
+    text_eos <- paste(
+      paste(sentences, "<EOS>"),
+      collapse = " "
+    )
+
+    tokens_eos <- strsplit(text_eos, "\\s+")[[1]]
+
+    tokens_eos
+
+Now `<EOS>` is itself a token.
+
+------------------------------------------------------------------------
+
+## 10. Retrain the model
+
+Create token pairs again:
+
+\`\`\`{r} pairs_eos \<- data.frame( current = head(tokens_eos, -1),
+next_token = tail(tokens_eos, -1) )
+
+counts_eos \<- as.data.frame(
+table(pairs_eos$current, pairs_eos$next_token) )
+
+names(counts_eos) \<- c("current", "next_token", "n")
+
+counts_eos \<- counts_eos\[counts_eos\$n \> 0, \]
+
+counts_eos$probability <- ave(
+  counts_eos$n, counts_eos\$current, FUN = function(x) x / sum(x) )
+
+
+    Now inspect what follows `season`:
+
+    ```{r}
+    subset(counts_eos, current == "season")
+
+The model should now learn:
+
+``` text
+season → <EOS>
+```
+
+rather than treating the beginning of the next sentence as the natural
+continuation of `season`.
+
+------------------------------------------------------------------------
+
+## 11. Generate complete sentences
+
+Let's modify the generator so that it stops when it produces `<EOS>`.
+
+\`\`\`{r} generate_sentence \<- function(start, n_max = 30, model =
+counts_eos) {
+
+words \<- start current \<- start
+
+for (i in seq_len(n_max - 1)) {
+
+    next_token <- next_word(current, model)
+
+    if (is.na(next_token) || next_token == "<EOS>") {
+      break
+    }
+
+    words <- c(words, next_token)
+    current <- next_token
+
+}
+
+paste(words, collapse = " ") }
+
+
+    Generate several sentences:
+
+    ```{r}
+    generate_sentence("malaria")
+    generate_sentence("malaria")
+    generate_sentence("cases")
+
+### Try it
+
+Generate 10 sentences beginning with `malaria`:
+
+`{r} replicate(   10,   generate_sentence("malaria") )`
+
+Look for sentences that were **not present verbatim in the original
+corpus**.
+
+If you find one, the model has recombined locally learned patterns to
+produce a new sequence.
+
+------------------------------------------------------------------------
+
+## 12. What has the model actually learned?
+
+Our model has no concept of malaria, weather, epidemiology, or grammar.
+
+It has learned a table of conditional probabilities such as:
+
+``` text
+malaria → cases         0.50
+malaria → transmission  0.50
+
+cases → increased       0.50
+cases → decreased       0.50
+
+the → rainy             0.50
+the → dry               0.50
+```
+
+Generation repeatedly performs:
+
+``` text
+current token
+      ↓
+look up probability distribution
+      ↓
+sample next token
+      ↓
+make it the current token
+      ↓
+repeat
+```
+
+This simple loop already contains an important idea that survives in
+much larger language models:
+
+$$
+\text{context}
+\rightarrow
+\text{probabilities over vocabulary}
+\rightarrow
+\text{select next token}
+\rightarrow
+\text{repeat}
+$$
+
+The enormous difference is **how the probability distribution is
+calculated**.
+
+------------------------------------------------------------------------
+
+## 13. The big limitation: context
+
+Our model predicts using only one previous token.
+
+Consider:
+
+``` text
+malaria cases increased during the rainy ...
+```
+
+By the time our model reaches `the`, all it knows is:
+
+``` text
+current token = "the"
+```
+
+It has forgotten:
+
+``` text
+malaria cases increased during
+```
+
+Therefore its prediction is based only on
+
+$$
+P(w_{t+1}\mid w_t)
+$$
+
+rather than something more like
+
+$$
+P(w_{t+1}\mid w_1,w_2,\ldots,w_t)
+$$
+
+That distinction---being able to use a much larger **context**---will
+eventually lead us to attention and transformers.
+
+------------------------------------------------------------------------
+
+## 14. A three-word model
+
+Before jumping to neural networks, it is useful to see an obvious way to
+give our model more context.
+
+Instead of predicting the next word from one previous word:
+
+``` text
+cases → increased
+```
+
+we could predict from two previous words:
+
+``` text
+malaria cases → increased
+```
+
+This is called a **trigram model**.
+
+Create three-token windows:
+
+\`\`\`{r} trigrams \<- data.frame( word1 = head(tokens_eos, -2), word2 =
+tokens_eos\[2:(length(tokens_eos) - 1)\], next_token = tail(tokens_eos,
+-2) )
+
+head(trigrams, 15)
+
+
+    Compare the information available to the two models:
+
+    ```text
+    BIGRAM
+
+    cases → ?
+
+    TRIGRAM
+
+    malaria cases → ?
+
+The trigram has more context.
+
+### Stop and think
+
+Why not simply solve language modeling by remembering the previous 10,
+100, or 1,000 words as one enormous lookup table?
+
+Think about how many possible combinations of words there would be.
+
+This problem will become one of the motivations for **learned
+representations, embeddings, and attention**.
+
+------------------------------------------------------------------------
+
+## 15. Key concepts from Lesson 1
+
+You should now have an intuitive understanding of these ideas:
+
+**Corpus**\
+The text used to train a language model.
+
+**Token**\
+A unit of text processed by the model. We used whole words, although
+modern LLMs generally use subword tokens.
+
+**Vocabulary**\
+The set of possible tokens.
+
+**Bigram model**\
+A language model that predicts the next token using one previous token.
+
+**Conditional probability**
+
+$$
+P(\text{next token}\mid\text{context})
+$$
+
+**Sampling**\
+Selecting a token according to the model's predicted probability
+distribution.
+
+**Generation**\
+Repeatedly predicting a token, adding it to the sequence, and predicting
+again.
+
+**Context**\
+The preceding information available to the model when making its next
+prediction.
+
+**Special token**\
+A token with a structural purpose, such as our `<EOS>` end-of-sequence
+token.
+
+------------------------------------------------------------------------
+
+## 16. Connection to a modern LLM
+
+Our model does this:
+
+``` text
+previous token
+      ↓
+probability table
+      ↓
+probabilities for next token
+      ↓
+sample
+      ↓
+next token
+```
+
+A GPT-style transformer does approximately:
+
+``` text
+many previous tokens
+      ↓
+token embeddings
+      ↓
+positional information
+      ↓
+many transformer layers
+      ↓
+attention + neural networks
+      ↓
+probabilities across a large vocabulary
+      ↓
+decoding / sampling
+      ↓
+next token
+```
+
+The fundamental task has not changed.
+
+The machinery used to calculate the probabilities has.
+
+------------------------------------------------------------------------
+
+## Exercises
+
+These are experiments, not tests. Change things and see what happens.
+
+### Exercise 1
+
+Run:
+
+`{r} replicate(20, generate_sentence("malaria"))`
+
+How many unique sentences do you get?
+
+\`\`\`{r} generated \<- replicate( 20, generate_sentence("malaria") )
+
+length(unique(generated))
+
+
+    ### Exercise 2
+
+    Change the training corpus so that `increased` occurs much more frequently
+    than `decreased`.
+
+    Retrain the model and inspect:
+
+    ```r
+    subset(counts_eos, current == "cases")
+
+Does the probability change as expected?
+
+You can undo your changes afterward.
+
+### Exercise 3
+
+Try starting generation with:
+
+`{r} generate_sentence("during") generate_sentence("rainy") generate_sentence("unknown")`
+
+Explain why each behaves the way it does.
+
+### Exercise 4 --- conceptual
+
+Suppose our training corpus contained:
+
+``` text
+the mosquito bit the person
+the dog bit the person
+the person fed the dog
+```
+
+Would a bigram model understand the difference between a mosquito and a
+dog?
+
+What exactly would it have learned?
+
+------------------------------------------------------------------------
+
+## What comes next
+
+Our first model treated words as tokens.
+
+Modern LLMs do something more interesting. Words may be one token,
+several tokens, or parts shared with many other words.
+
+In **Lesson 2 --- Tokenization**, we will investigate:
+
+-   why whole-word vocabularies are problematic;
+-   how text becomes integer token IDs;
+-   why an LLM can handle words it has never seen;
+-   subword tokenization;
+-   vocabulary size;
+-   and what tokenization has to do with model cost and context length.
+
+After that, we will turn token IDs into **embeddings**, which is our
+first major step toward a neural language model.
