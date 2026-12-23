@@ -1,0 +1,1418 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.7.13">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>1 — What Is a Language Model?</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="01_language_model_files/libs/clipboard/clipboard.min.js"></script>
+<script src="01_language_model_files/libs/quarto-html/quarto.js" type="module"></script>
+<script src="01_language_model_files/libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="01_language_model_files/libs/quarto-html/popper.min.js"></script>
+<script src="01_language_model_files/libs/quarto-html/tippy.umd.min.js"></script>
+<script src="01_language_model_files/libs/quarto-html/anchor.min.js"></script>
+<link href="01_language_model_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="01_language_model_files/libs/quarto-html/quarto-syntax-highlighting-66ab7fd5e73b7f0a764e0d49b3e29ab1.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="01_language_model_files/libs/bootstrap/bootstrap.min.js"></script>
+<link href="01_language_model_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="01_language_model_files/libs/bootstrap/bootstrap-c0367b04c37547644fece4185067e4a7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body>
+
+<div id="quarto-content" class="page-columns page-rows-contents page-layout-article">
+<div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+  <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#goal" id="toc-goal" class="nav-link active" data-scroll-target="#goal">Goal</a></li>
+  <li><a href="#training-text" id="toc-training-text" class="nav-link" data-scroll-target="#training-text">1. Training text</a>
+  <ul class="collapse">
+  <li><a href="#stop-and-think" id="toc-stop-and-think" class="nav-link" data-scroll-target="#stop-and-think">Stop and think</a></li>
+  </ul></li>
+  <li><a href="#turn-text-into-tokens" id="toc-turn-text-into-tokens" class="nav-link" data-scroll-target="#turn-text-into-tokens">2. Turn text into tokens</a>
+  <ul class="collapse">
+  <li><a href="#try-it" id="toc-try-it" class="nav-link" data-scroll-target="#try-it">Try it</a></li>
+  </ul></li>
+  <li><a href="#observe-consecutive-tokens" id="toc-observe-consecutive-tokens" class="nav-link" data-scroll-target="#observe-consecutive-tokens">3. Observe consecutive tokens</a></li>
+  <li><a href="#count-transitions" id="toc-count-transitions" class="nav-link" data-scroll-target="#count-transitions">4. Count transitions</a></li>
+  <li><a href="#convert-counts-into-probabilities" id="toc-convert-counts-into-probabilities" class="nav-link" data-scroll-target="#convert-counts-into-probabilities">5. Convert counts into probabilities</a>
+  <ul class="collapse">
+  <li><a href="#try-it-1" id="toc-try-it-1" class="nav-link" data-scroll-target="#try-it-1">Try it</a></li>
+  <li><a href="#important-idea" id="toc-important-idea" class="nav-link" data-scroll-target="#important-idea">Important idea</a></li>
+  </ul></li>
+  <li><a href="#sample-a-next-token" id="toc-sample-a-next-token" class="nav-link" data-scroll-target="#sample-a-next-token">6. Sample a next token</a>
+  <ul class="collapse">
+  <li><a href="#try-it-2" id="toc-try-it-2" class="nav-link" data-scroll-target="#try-it-2">Try it</a></li>
+  <li><a href="#a-useful-r-detail" id="toc-a-useful-r-detail" class="nav-link" data-scroll-target="#a-useful-r-detail">A useful R detail</a></li>
+  </ul></li>
+  <li><a href="#generate-a-sequence" id="toc-generate-a-sequence" class="nav-link" data-scroll-target="#generate-a-sequence">7. Generate a sequence</a>
+  <ul class="collapse">
+  <li><a href="#stop-and-think-1" id="toc-stop-and-think-1" class="nav-link" data-scroll-target="#stop-and-think-1">Stop and think</a></li>
+  </ul></li>
+  <li><a href="#a-problem-with-our-training-corpus" id="toc-a-problem-with-our-training-corpus" class="nav-link" data-scroll-target="#a-problem-with-our-training-corpus">8. A problem with our training corpus</a></li>
+  <li><a href="#represent-sentence-boundaries" id="toc-represent-sentence-boundaries" class="nav-link" data-scroll-target="#represent-sentence-boundaries">9. Represent sentence boundaries</a></li>
+  <li><a href="#retrain-the-model" id="toc-retrain-the-model" class="nav-link" data-scroll-target="#retrain-the-model">10. Retrain the model</a></li>
+  <li><a href="#generate-complete-sentences" id="toc-generate-complete-sentences" class="nav-link" data-scroll-target="#generate-complete-sentences">11. Generate complete sentences</a>
+  <ul class="collapse">
+  <li><a href="#try-it-3" id="toc-try-it-3" class="nav-link" data-scroll-target="#try-it-3">Try it</a></li>
+  </ul></li>
+  <li><a href="#what-has-the-model-actually-learned" id="toc-what-has-the-model-actually-learned" class="nav-link" data-scroll-target="#what-has-the-model-actually-learned">12. What has the model actually learned?</a></li>
+  <li><a href="#the-big-limitation-context" id="toc-the-big-limitation-context" class="nav-link" data-scroll-target="#the-big-limitation-context">13. The big limitation: context</a></li>
+  <li><a href="#a-three-word-model" id="toc-a-three-word-model" class="nav-link" data-scroll-target="#a-three-word-model">14. A three-word model</a>
+  <ul class="collapse">
+  <li><a href="#stop-and-think-2" id="toc-stop-and-think-2" class="nav-link" data-scroll-target="#stop-and-think-2">Stop and think</a></li>
+  </ul></li>
+  <li><a href="#key-concepts-from-lesson-1" id="toc-key-concepts-from-lesson-1" class="nav-link" data-scroll-target="#key-concepts-from-lesson-1">15. Key concepts from Lesson 1</a></li>
+  <li><a href="#connection-to-a-modern-llm" id="toc-connection-to-a-modern-llm" class="nav-link" data-scroll-target="#connection-to-a-modern-llm">16. Connection to a modern LLM</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises">Exercises</a>
+  <ul class="collapse">
+  <li><a href="#exercise-1" id="toc-exercise-1" class="nav-link" data-scroll-target="#exercise-1">Exercise 1</a></li>
+  <li><a href="#exercise-2" id="toc-exercise-2" class="nav-link" data-scroll-target="#exercise-2">Exercise 2</a></li>
+  <li><a href="#exercise-3" id="toc-exercise-3" class="nav-link" data-scroll-target="#exercise-3">Exercise 3</a></li>
+  <li><a href="#exercise-4-conceptual" id="toc-exercise-4-conceptual" class="nav-link" data-scroll-target="#exercise-4-conceptual">Exercise 4 — conceptual</a></li>
+  </ul></li>
+  <li><a href="#what-comes-next" id="toc-what-comes-next" class="nav-link" data-scroll-target="#what-comes-next">What comes next</a></li>
+  </ul>
+</nav>
+</div>
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">1 — What Is a Language Model?</h1>
+<p class="subtitle lead">Building an LLM from Scratch in R</p>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="goal" class="level2">
+<h2 class="anchored" data-anchor-id="goal">Goal</h2>
+<p>In this lesson, we will build a very simple language model in R and use it to generate text.</p>
+<p>We will deliberately start <strong>without neural networks, embeddings, or transformers</strong>. The goal is to understand the fundamental problem that all language models are trying to solve:</p>
+<p><span class="math display">\[
+P(\text{next token} \mid \text{previous tokens})
+\]</span></p>
+<p>By the end of this lesson, you will have trained a small <strong>bigram language model</strong> and used it to generate new text.</p>
+<blockquote class="blockquote">
+<p><strong>How to use this workbook</strong></p>
+<p>Work from top to bottom. Run one R chunk at a time. At the “Try it” and “Stop and think” sections, pause before moving on. The point is to understand what the model is doing, not merely to get the code to run.</p>
+</blockquote>
+<hr>
+</section>
+<section id="training-text" class="level2">
+<h2 class="anchored" data-anchor-id="training-text">1. Training text</h2>
+<p>A language model learns patterns from text. We’ll start with an intentionally tiny corpus so that we can inspect exactly what the model learns.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>text <span class="ot">&lt;-</span> <span class="fu">paste</span>(</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  <span class="st">"malaria cases increased during the rainy season"</span>,</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="st">"malaria cases decreased during the dry season"</span>,</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  <span class="st">"malaria transmission increased during the rainy season"</span>,</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  <span class="st">"malaria transmission decreased during the dry season"</span>,</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  <span class="st">"cases increased during the rainy season"</span>,</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  <span class="st">"cases decreased during the dry season"</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>text</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "malaria cases increased during the rainy season malaria cases decreased during the dry season malaria transmission increased during the rainy season malaria transmission decreased during the dry season cases increased during the rainy season cases decreased during the dry season"</code></pre>
+</div>
+</div>
+<p>At this point, nothing resembling AI has happened. <code>text</code> is simply one character string containing our training corpus.</p>
+<section id="stop-and-think" class="level3">
+<h3 class="anchored" data-anchor-id="stop-and-think">Stop and think</h3>
+<p>Why use such a tiny, repetitive corpus?</p>
+<p>With a real corpus containing millions of words, it would be difficult to tell whether our code was doing what we thought it was doing. Here we can calculate many of the expected results ourselves.</p>
+<hr>
+</section>
+</section>
+<section id="turn-text-into-tokens" class="level2">
+<h2 class="anchored" data-anchor-id="turn-text-into-tokens">2. Turn text into tokens</h2>
+<p>A language model operates on <strong>tokens</strong>, not directly on a block of text.</p>
+<p>For our first model, we’ll make the simplifying assumption that every word is one token.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>tokens <span class="ot">&lt;-</span> <span class="fu">strsplit</span>(text, <span class="st">"</span><span class="sc">\\</span><span class="st">s+"</span>)[[<span class="dv">1</span>]]</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>tokens</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code> [1] "malaria"      "cases"        "increased"    "during"       "the"         
+ [6] "rainy"        "season"       "malaria"      "cases"        "decreased"   
+[11] "during"       "the"          "dry"          "season"       "malaria"     
+[16] "transmission" "increased"    "during"       "the"          "rainy"       
+[21] "season"       "malaria"      "transmission" "decreased"    "during"      
+[26] "the"          "dry"          "season"       "cases"        "increased"   
+[31] "during"       "the"          "rainy"        "season"       "cases"       
+[36] "decreased"    "during"       "the"          "dry"          "season"      </code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">length</span>(tokens)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 40</code></pre>
+</div>
+</div>
+<p>The transformation looks roughly like this:</p>
+<pre class="text"><code>"malaria cases increased during the rainy season"
+
+                    ↓ tokenization
+
+"malaria"
+"cases"
+"increased"
+"during"
+"the"
+"rainy"
+"season"</code></pre>
+<p>Real LLMs generally do <strong>not</strong> use one whole word per token. We will examine real tokenization in Lesson 2.</p>
+<section id="try-it" class="level3">
+<h3 class="anchored" data-anchor-id="try-it">Try it</h3>
+<p>Look at the vocabulary in our corpus:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sort</span>(<span class="fu">unique</span>(tokens))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code> [1] "cases"        "decreased"    "dry"          "during"       "increased"   
+ [6] "malaria"      "rainy"        "season"       "the"          "transmission"</code></pre>
+</div>
+</div>
+<p>And count how often each token occurs:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sort</span>(<span class="fu">table</span>(tokens), <span class="at">decreasing =</span> <span class="cn">TRUE</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>tokens
+      during       season          the        cases      malaria    decreased 
+           6            6            6            4            4            3 
+         dry    increased        rainy transmission 
+           3            3            3            2 </code></pre>
+</div>
+</div>
+<hr>
+</section>
+</section>
+<section id="observe-consecutive-tokens" class="level2">
+<h2 class="anchored" data-anchor-id="observe-consecutive-tokens">3. Observe consecutive tokens</h2>
+<p>Our first model will use only the current token to predict the next token.</p>
+<p>Create pairs of consecutive tokens:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>pairs <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">current =</span> <span class="fu">head</span>(tokens, <span class="sc">-</span><span class="dv">1</span>),</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">next_token =</span> <span class="fu">tail</span>(tokens, <span class="sc">-</span><span class="dv">1</span>)</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(pairs, <span class="dv">15</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>     current   next_token
+1    malaria        cases
+2      cases    increased
+3  increased       during
+4     during          the
+5        the        rainy
+6      rainy       season
+7     season      malaria
+8    malaria        cases
+9      cases    decreased
+10 decreased       during
+11    during          the
+12       the          dry
+13       dry       season
+14    season      malaria
+15   malaria transmission</code></pre>
+</div>
+</div>
+<p>The first few rows should represent transitions such as:</p>
+<pre class="text"><code>malaria   → cases
+cases     → increased
+increased → during
+during    → the
+the       → rainy
+rainy     → season</code></pre>
+<p>Our training data also contains both:</p>
+<pre class="text"><code>cases → increased
+cases → decreased</code></pre>
+<p>So instead of asking:</p>
+<blockquote class="blockquote">
+<p>What word comes after <code>cases</code>?</p>
+</blockquote>
+<p>we can ask:</p>
+<blockquote class="blockquote">
+<p>What is the probability of each possible next token given <code>cases</code>?</p>
+</blockquote>
+<p>Mathematically, our model estimates</p>
+<p><span class="math display">\[
+P(w_{t+1}\mid w_t)
+\]</span></p>
+<p>where <span class="math inline">\(w_t\)</span> is the current token and <span class="math inline">\(w_{t+1}\)</span> is the next token.</p>
+<hr>
+</section>
+<section id="count-transitions" class="level2">
+<h2 class="anchored" data-anchor-id="count-transitions">4. Count transitions</h2>
+<p>First count how often every observed transition occurs.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>counts <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">table</span>(pairs<span class="sc">$</span>current, pairs<span class="sc">$</span>next_token)</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(counts) <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"current"</span>, <span class="st">"next_token"</span>, <span class="st">"n"</span>)</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Remove combinations that never occurred.</span></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>counts <span class="ot">&lt;-</span> counts[counts<span class="sc">$</span>n <span class="sc">&gt;</span> <span class="dv">0</span>, ]</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>counts</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>        current   next_token n
+6       malaria        cases 2
+8        season        cases 2
+11        cases    decreased 2
+20 transmission    decreased 1
+29          the          dry 3
+32    decreased       during 3
+35    increased       during 3
+41        cases    increased 2
+50 transmission    increased 1
+58       season      malaria 3
+69          the        rainy 3
+73          dry       season 3
+77        rainy       season 3
+84       during          the 6
+96      malaria transmission 2</code></pre>
+</div>
+</div>
+<p>The <code>n</code> column tells us how many times each transition appeared in the training corpus.</p>
+<hr>
+</section>
+<section id="convert-counts-into-probabilities" class="level2">
+<h2 class="anchored" data-anchor-id="convert-counts-into-probabilities">5. Convert counts into probabilities</h2>
+<p>For every current token, divide each transition count by the total number of transitions beginning with that token.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>counts<span class="sc">$</span>probability <span class="ot">&lt;-</span> <span class="fu">ave</span>(</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>  counts<span class="sc">$</span>n,</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>  counts<span class="sc">$</span>current,</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">FUN =</span> <span class="cf">function</span>(x) x <span class="sc">/</span> <span class="fu">sum</span>(x)</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>counts</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>        current   next_token n probability
+6       malaria        cases 2         0.5
+8        season        cases 2         0.4
+11        cases    decreased 2         0.5
+20 transmission    decreased 1         0.5
+29          the          dry 3         0.5
+32    decreased       during 3         1.0
+35    increased       during 3         1.0
+41        cases    increased 2         0.5
+50 transmission    increased 1         0.5
+58       season      malaria 3         0.6
+69          the        rainy 3         0.5
+73          dry       season 3         1.0
+77        rainy       season 3         1.0
+84       during          the 6         1.0
+96      malaria transmission 2         0.5</code></pre>
+</div>
+</div>
+<section id="try-it-1" class="level3">
+<h3 class="anchored" data-anchor-id="try-it-1">Try it</h3>
+<p>Inspect what the model learned for three tokens:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="fu">subset</span>(counts, current <span class="sc">==</span> <span class="st">"malaria"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>   current   next_token n probability
+6  malaria        cases 2         0.5
+96 malaria transmission 2         0.5</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="fu">subset</span>(counts, current <span class="sc">==</span> <span class="st">"cases"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>   current next_token n probability
+11   cases  decreased 2         0.5
+41   cases  increased 2         0.5</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb24"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="fu">subset</span>(counts, current <span class="sc">==</span> <span class="st">"the"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>   current next_token n probability
+29     the        dry 3         0.5
+69     the      rainy 3         0.5</code></pre>
+</div>
+</div>
+<p>You should find approximately:</p>
+<p><span class="math display">\[
+P(\text{cases}\mid\text{malaria}) = 0.5
+\]</span></p>
+<p><span class="math display">\[
+P(\text{transmission}\mid\text{malaria}) = 0.5
+\]</span></p>
+<p>Likewise, <code>cases</code> can be followed by <code>increased</code> or <code>decreased</code>, and <code>the</code> can be followed by <code>rainy</code> or <code>dry</code>.</p>
+</section>
+<section id="important-idea" class="level3">
+<h3 class="anchored" data-anchor-id="important-idea">Important idea</h3>
+<p>At this point, you have <strong>trained a language model</strong>.</p>
+<p>It is an extremely primitive one—a <strong>bigram language model</strong>—but its parameters were estimated from training data rather than being explicitly programmed as language rules.</p>
+<p>Its model is:</p>
+<p><span class="math display">\[
+P(\text{next token}\mid\text{current token})
+\]</span></p>
+<p>Modern LLMs solve a much more sophisticated version of the same next-token prediction problem.</p>
+<hr>
+</section>
+</section>
+<section id="sample-a-next-token" class="level2">
+<h2 class="anchored" data-anchor-id="sample-a-next-token">6. Sample a next token</h2>
+<p>A language model gives us a <strong>probability distribution</strong> over possible next tokens.</p>
+<p>We’ll write a function that samples from that distribution.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb26"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>next_word <span class="ot">&lt;-</span> <span class="cf">function</span>(word, <span class="at">model =</span> counts) {</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>  choices <span class="ot">&lt;-</span> <span class="fu">subset</span>(model, current <span class="sc">==</span> word)</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">nrow</span>(choices) <span class="sc">==</span> <span class="dv">0</span>) {</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    <span class="fu">return</span>(<span class="cn">NA_character_</span>)</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sample</span>(</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>    <span class="fu">as.character</span>(choices<span class="sc">$</span>next_token),</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">size =</span> <span class="dv">1</span>,</span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">prob =</span> choices<span class="sc">$</span>probability</span>
+<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a>}</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<p>Running the chunk above <strong>defines the function</strong>. It does not produce visible output.</p>
+<p>Now call the function:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="fu">next_word</span>(<span class="st">"malaria"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "transmission"</code></pre>
+</div>
+</div>
+<section id="try-it-2" class="level3">
+<h3 class="anchored" data-anchor-id="try-it-2">Try it</h3>
+<p>Run the following chunk several times:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="fu">next_word</span>(<span class="st">"malaria"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "cases"</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="fu">next_word</span>(<span class="st">"cases"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "increased"</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb33"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="fu">next_word</span>(<span class="st">"the"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "rainy"</code></pre>
+</div>
+</div>
+<p>The results can change from run to run because we are <strong>sampling</strong> rather than always choosing the most probable continuation.</p>
+</section>
+<section id="a-useful-r-detail" class="level3">
+<h3 class="anchored" data-anchor-id="a-useful-r-detail">A useful R detail</h3>
+<p>The object <code>choices</code> exists only inside <code>next_word()</code> while that function is running. This is why running the <code>sample()</code> lines by themselves would produce:</p>
+<pre class="text"><code>object 'choices' not found</code></pre>
+<p>This is an example of a function’s <strong>local environment</strong>.</p>
+<hr>
+</section>
+</section>
+<section id="generate-a-sequence" class="level2">
+<h2 class="anchored" data-anchor-id="generate-a-sequence">7. Generate a sequence</h2>
+<p>Now we can make the output of one prediction become the input for the next.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb36"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>generate <span class="ot">&lt;-</span> <span class="cf">function</span>(start, <span class="at">n =</span> <span class="dv">15</span>, <span class="at">model =</span> counts) {</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>  words <span class="ot">&lt;-</span> start</span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>  current <span class="ot">&lt;-</span> start</span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (i <span class="cf">in</span> <span class="fu">seq_len</span>(n <span class="sc">-</span> <span class="dv">1</span>)) {</span>
+<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-8"><a href="#cb36-8" aria-hidden="true" tabindex="-1"></a>    next_token <span class="ot">&lt;-</span> <span class="fu">next_word</span>(current, model)</span>
+<span id="cb36-9"><a href="#cb36-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-10"><a href="#cb36-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="fu">is.na</span>(next_token)) {</span>
+<span id="cb36-11"><a href="#cb36-11" aria-hidden="true" tabindex="-1"></a>      <span class="cf">break</span></span>
+<span id="cb36-12"><a href="#cb36-12" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb36-13"><a href="#cb36-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-14"><a href="#cb36-14" aria-hidden="true" tabindex="-1"></a>    words <span class="ot">&lt;-</span> <span class="fu">c</span>(words, next_token)</span>
+<span id="cb36-15"><a href="#cb36-15" aria-hidden="true" tabindex="-1"></a>    current <span class="ot">&lt;-</span> next_token</span>
+<span id="cb36-16"><a href="#cb36-16" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb36-17"><a href="#cb36-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-18"><a href="#cb36-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">paste</span>(words, <span class="at">collapse =</span> <span class="st">" "</span>)</span>
+<span id="cb36-19"><a href="#cb36-19" aria-hidden="true" tabindex="-1"></a>}</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<p>Try generating several sequences:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb37"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="fu">generate</span>(<span class="st">"malaria"</span>, <span class="dv">15</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "malaria cases decreased during the rainy season cases increased during the rainy season cases decreased"</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb39"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="fu">generate</span>(<span class="st">"malaria"</span>, <span class="dv">15</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "malaria transmission decreased during the dry season malaria transmission decreased during the rainy season cases"</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb41"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="fu">generate</span>(<span class="st">"malaria"</span>, <span class="dv">15</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "malaria transmission decreased during the dry season malaria cases increased during the rainy season cases"</code></pre>
+</div>
+</div>
+<section id="stop-and-think-1" class="level3">
+<h3 class="anchored" data-anchor-id="stop-and-think-1">Stop and think</h3>
+<p>Look at the generated text before continuing.</p>
+<ol type="1">
+<li>Does it contain combinations that never appeared as complete sentences in the training corpus?</li>
+<li>Does it nevertheless tend to look locally plausible?</li>
+<li>What happens after the word <code>season</code>?</li>
+</ol>
+<hr>
+</section>
+</section>
+<section id="a-problem-with-our-training-corpus" class="level2">
+<h2 class="anchored" data-anchor-id="a-problem-with-our-training-corpus">8. A problem with our training corpus</h2>
+<p>Recall how we created the corpus:</p>
+<div class="sourceCode" id="cb43"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a>text <span class="ot">&lt;-</span> <span class="fu">paste</span>(</span>
+<span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a>  <span class="st">"malaria cases increased during the rainy season"</span>,</span>
+<span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a>  <span class="st">"malaria cases decreased during the dry season"</span>,</span>
+<span id="cb43-4"><a href="#cb43-4" aria-hidden="true" tabindex="-1"></a>  ...</span>
+<span id="cb43-5"><a href="#cb43-5" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p><code>paste()</code> joined all six sentences into <strong>one continuous stream</strong>.</p>
+<p>Consequently, our model saw transitions across sentence boundaries. Inspect what it learned after <code>season</code>:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb44"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="fu">subset</span>(counts, current <span class="sc">==</span> <span class="st">"season"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>   current next_token n probability
+8   season      cases 2         0.4
+58  season    malaria 3         0.6</code></pre>
+</div>
+</div>
+<p>It may believe transitions such as</p>
+<pre class="text"><code>season → malaria
+season → cases</code></pre>
+<p>are meaningful language patterns.</p>
+<p>They are artifacts of the way we constructed the training data.</p>
+<hr>
+</section>
+<section id="represent-sentence-boundaries" class="level2">
+<h2 class="anchored" data-anchor-id="represent-sentence-boundaries">9. Represent sentence boundaries</h2>
+<p>Language models need some way to represent structural boundaries. Let’s explicitly insert an end-of-sequence token, <code>&lt;EOS&gt;</code>, between our sentences.</p>
+<p>This time, store the corpus as separate sentences.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb47"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a>sentences <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
+<span id="cb47-2"><a href="#cb47-2" aria-hidden="true" tabindex="-1"></a>  <span class="st">"malaria cases increased during the rainy season"</span>,</span>
+<span id="cb47-3"><a href="#cb47-3" aria-hidden="true" tabindex="-1"></a>  <span class="st">"malaria cases decreased during the dry season"</span>,</span>
+<span id="cb47-4"><a href="#cb47-4" aria-hidden="true" tabindex="-1"></a>  <span class="st">"malaria transmission increased during the rainy season"</span>,</span>
+<span id="cb47-5"><a href="#cb47-5" aria-hidden="true" tabindex="-1"></a>  <span class="st">"malaria transmission decreased during the dry season"</span>,</span>
+<span id="cb47-6"><a href="#cb47-6" aria-hidden="true" tabindex="-1"></a>  <span class="st">"cases increased during the rainy season"</span>,</span>
+<span id="cb47-7"><a href="#cb47-7" aria-hidden="true" tabindex="-1"></a>  <span class="st">"cases decreased during the dry season"</span></span>
+<span id="cb47-8"><a href="#cb47-8" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb47-9"><a href="#cb47-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-10"><a href="#cb47-10" aria-hidden="true" tabindex="-1"></a>sentences</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "malaria cases increased during the rainy season"       
+[2] "malaria cases decreased during the dry season"         
+[3] "malaria transmission increased during the rainy season"
+[4] "malaria transmission decreased during the dry season"  
+[5] "cases increased during the rainy season"               
+[6] "cases decreased during the dry season"                 </code></pre>
+</div>
+</div>
+<p>Add <code>&lt;EOS&gt;</code> to each sentence and combine them:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb49"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb49-1"><a href="#cb49-1" aria-hidden="true" tabindex="-1"></a>text_eos <span class="ot">&lt;-</span> <span class="fu">paste</span>(</span>
+<span id="cb49-2"><a href="#cb49-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">paste</span>(sentences, <span class="st">"&lt;EOS&gt;"</span>),</span>
+<span id="cb49-3"><a href="#cb49-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">collapse =</span> <span class="st">" "</span></span>
+<span id="cb49-4"><a href="#cb49-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb49-5"><a href="#cb49-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb49-6"><a href="#cb49-6" aria-hidden="true" tabindex="-1"></a>tokens_eos <span class="ot">&lt;-</span> <span class="fu">strsplit</span>(text_eos, <span class="st">"</span><span class="sc">\\</span><span class="st">s+"</span>)[[<span class="dv">1</span>]]</span>
+<span id="cb49-7"><a href="#cb49-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb49-8"><a href="#cb49-8" aria-hidden="true" tabindex="-1"></a>tokens_eos</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code> [1] "malaria"      "cases"        "increased"    "during"       "the"         
+ [6] "rainy"        "season"       "&lt;EOS&gt;"        "malaria"      "cases"       
+[11] "decreased"    "during"       "the"          "dry"          "season"      
+[16] "&lt;EOS&gt;"        "malaria"      "transmission" "increased"    "during"      
+[21] "the"          "rainy"        "season"       "&lt;EOS&gt;"        "malaria"     
+[26] "transmission" "decreased"    "during"       "the"          "dry"         
+[31] "season"       "&lt;EOS&gt;"        "cases"        "increased"    "during"      
+[36] "the"          "rainy"        "season"       "&lt;EOS&gt;"        "cases"       
+[41] "decreased"    "during"       "the"          "dry"          "season"      
+[46] "&lt;EOS&gt;"       </code></pre>
+</div>
+</div>
+<p>Now <code>&lt;EOS&gt;</code> is itself a token.</p>
+<hr>
+</section>
+<section id="retrain-the-model" class="level2">
+<h2 class="anchored" data-anchor-id="retrain-the-model">10. Retrain the model</h2>
+<p>Create token pairs again:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb51"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb51-1"><a href="#cb51-1" aria-hidden="true" tabindex="-1"></a>pairs_eos <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb51-2"><a href="#cb51-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">current =</span> <span class="fu">head</span>(tokens_eos, <span class="sc">-</span><span class="dv">1</span>),</span>
+<span id="cb51-3"><a href="#cb51-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">next_token =</span> <span class="fu">tail</span>(tokens_eos, <span class="sc">-</span><span class="dv">1</span>)</span>
+<span id="cb51-4"><a href="#cb51-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb51-5"><a href="#cb51-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb51-6"><a href="#cb51-6" aria-hidden="true" tabindex="-1"></a>counts_eos <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(</span>
+<span id="cb51-7"><a href="#cb51-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">table</span>(pairs_eos<span class="sc">$</span>current, pairs_eos<span class="sc">$</span>next_token)</span>
+<span id="cb51-8"><a href="#cb51-8" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb51-9"><a href="#cb51-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb51-10"><a href="#cb51-10" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(counts_eos) <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"current"</span>, <span class="st">"next_token"</span>, <span class="st">"n"</span>)</span>
+<span id="cb51-11"><a href="#cb51-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb51-12"><a href="#cb51-12" aria-hidden="true" tabindex="-1"></a>counts_eos <span class="ot">&lt;-</span> counts_eos[counts_eos<span class="sc">$</span>n <span class="sc">&gt;</span> <span class="dv">0</span>, ]</span>
+<span id="cb51-13"><a href="#cb51-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb51-14"><a href="#cb51-14" aria-hidden="true" tabindex="-1"></a>counts_eos<span class="sc">$</span>probability <span class="ot">&lt;-</span> <span class="fu">ave</span>(</span>
+<span id="cb51-15"><a href="#cb51-15" aria-hidden="true" tabindex="-1"></a>  counts_eos<span class="sc">$</span>n,</span>
+<span id="cb51-16"><a href="#cb51-16" aria-hidden="true" tabindex="-1"></a>  counts_eos<span class="sc">$</span>current,</span>
+<span id="cb51-17"><a href="#cb51-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">FUN =</span> <span class="cf">function</span>(x) x <span class="sc">/</span> <span class="fu">sum</span>(x)</span>
+<span id="cb51-18"><a href="#cb51-18" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<p>Now inspect what follows <code>season</code>:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb52"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb52-1"><a href="#cb52-1" aria-hidden="true" tabindex="-1"></a><span class="fu">subset</span>(counts_eos, current <span class="sc">==</span> <span class="st">"season"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>  current next_token n probability
+9  season      &lt;EOS&gt; 6           1</code></pre>
+</div>
+</div>
+<p>The model should now learn:</p>
+<pre class="text"><code>season → &lt;EOS&gt;</code></pre>
+<p>rather than treating the beginning of the next sentence as the natural continuation of <code>season</code>.</p>
+<hr>
+</section>
+<section id="generate-complete-sentences" class="level2">
+<h2 class="anchored" data-anchor-id="generate-complete-sentences">11. Generate complete sentences</h2>
+<p>Let’s modify the generator so that it stops when it produces <code>&lt;EOS&gt;</code>.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb55"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb55-1"><a href="#cb55-1" aria-hidden="true" tabindex="-1"></a>generate_sentence <span class="ot">&lt;-</span> <span class="cf">function</span>(start, <span class="at">n_max =</span> <span class="dv">30</span>, <span class="at">model =</span> counts_eos) {</span>
+<span id="cb55-2"><a href="#cb55-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb55-3"><a href="#cb55-3" aria-hidden="true" tabindex="-1"></a>  words <span class="ot">&lt;-</span> start</span>
+<span id="cb55-4"><a href="#cb55-4" aria-hidden="true" tabindex="-1"></a>  current <span class="ot">&lt;-</span> start</span>
+<span id="cb55-5"><a href="#cb55-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb55-6"><a href="#cb55-6" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (i <span class="cf">in</span> <span class="fu">seq_len</span>(n_max <span class="sc">-</span> <span class="dv">1</span>)) {</span>
+<span id="cb55-7"><a href="#cb55-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb55-8"><a href="#cb55-8" aria-hidden="true" tabindex="-1"></a>    next_token <span class="ot">&lt;-</span> <span class="fu">next_word</span>(current, model)</span>
+<span id="cb55-9"><a href="#cb55-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb55-10"><a href="#cb55-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="fu">is.na</span>(next_token) <span class="sc">||</span> next_token <span class="sc">==</span> <span class="st">"&lt;EOS&gt;"</span>) {</span>
+<span id="cb55-11"><a href="#cb55-11" aria-hidden="true" tabindex="-1"></a>      <span class="cf">break</span></span>
+<span id="cb55-12"><a href="#cb55-12" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb55-13"><a href="#cb55-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb55-14"><a href="#cb55-14" aria-hidden="true" tabindex="-1"></a>    words <span class="ot">&lt;-</span> <span class="fu">c</span>(words, next_token)</span>
+<span id="cb55-15"><a href="#cb55-15" aria-hidden="true" tabindex="-1"></a>    current <span class="ot">&lt;-</span> next_token</span>
+<span id="cb55-16"><a href="#cb55-16" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb55-17"><a href="#cb55-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb55-18"><a href="#cb55-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">paste</span>(words, <span class="at">collapse =</span> <span class="st">" "</span>)</span>
+<span id="cb55-19"><a href="#cb55-19" aria-hidden="true" tabindex="-1"></a>}</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<p>Generate several sentences:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb56"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb56-1"><a href="#cb56-1" aria-hidden="true" tabindex="-1"></a><span class="fu">generate_sentence</span>(<span class="st">"malaria"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "malaria transmission increased during the dry season"</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb58"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb58-1"><a href="#cb58-1" aria-hidden="true" tabindex="-1"></a><span class="fu">generate_sentence</span>(<span class="st">"malaria"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "malaria transmission decreased during the dry season"</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb60"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb60-1"><a href="#cb60-1" aria-hidden="true" tabindex="-1"></a><span class="fu">generate_sentence</span>(<span class="st">"cases"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "cases decreased during the rainy season"</code></pre>
+</div>
+</div>
+<section id="try-it-3" class="level3">
+<h3 class="anchored" data-anchor-id="try-it-3">Try it</h3>
+<p>Generate 10 sentences beginning with <code>malaria</code>:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb62"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb62-1"><a href="#cb62-1" aria-hidden="true" tabindex="-1"></a><span class="fu">replicate</span>(</span>
+<span id="cb62-2"><a href="#cb62-2" aria-hidden="true" tabindex="-1"></a>  <span class="dv">10</span>,</span>
+<span id="cb62-3"><a href="#cb62-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">generate_sentence</span>(<span class="st">"malaria"</span>)</span>
+<span id="cb62-4"><a href="#cb62-4" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code> [1] "malaria cases decreased during the rainy season"     
+ [2] "malaria cases decreased during the dry season"       
+ [3] "malaria cases increased during the dry season"       
+ [4] "malaria cases decreased during the rainy season"     
+ [5] "malaria cases decreased during the dry season"       
+ [6] "malaria cases decreased during the rainy season"     
+ [7] "malaria cases increased during the rainy season"     
+ [8] "malaria transmission increased during the dry season"
+ [9] "malaria cases increased during the dry season"       
+[10] "malaria cases increased during the rainy season"     </code></pre>
+</div>
+</div>
+<p>Look for sentences that were <strong>not present verbatim in the original corpus</strong>.</p>
+<p>If you find one, the model has recombined locally learned patterns to produce a new sequence.</p>
+<hr>
+</section>
+</section>
+<section id="what-has-the-model-actually-learned" class="level2">
+<h2 class="anchored" data-anchor-id="what-has-the-model-actually-learned">12. What has the model actually learned?</h2>
+<p>Our model has no concept of malaria, weather, epidemiology, or grammar.</p>
+<p>It has learned a table of conditional probabilities such as:</p>
+<pre class="text"><code>malaria → cases         0.50
+malaria → transmission  0.50
+
+cases → increased       0.50
+cases → decreased       0.50
+
+the → rainy             0.50
+the → dry               0.50</code></pre>
+<p>Generation repeatedly performs:</p>
+<pre class="text"><code>current token
+      ↓
+look up probability distribution
+      ↓
+sample next token
+      ↓
+make it the current token
+      ↓
+repeat</code></pre>
+<p>This simple loop already contains an important idea that survives in much larger language models:</p>
+<p><span class="math display">\[
+\text{context}
+\rightarrow
+\text{probabilities over vocabulary}
+\rightarrow
+\text{select next token}
+\rightarrow
+\text{repeat}
+\]</span></p>
+<p>The enormous difference is <strong>how the probability distribution is calculated</strong>.</p>
+<hr>
+</section>
+<section id="the-big-limitation-context" class="level2">
+<h2 class="anchored" data-anchor-id="the-big-limitation-context">13. The big limitation: context</h2>
+<p>Our model predicts using only one previous token.</p>
+<p>Consider:</p>
+<pre class="text"><code>malaria cases increased during the rainy ...</code></pre>
+<p>By the time our model reaches <code>the</code>, all it knows is:</p>
+<pre class="text"><code>current token = "the"</code></pre>
+<p>It has forgotten:</p>
+<pre class="text"><code>malaria cases increased during</code></pre>
+<p>Therefore its prediction is based only on</p>
+<p><span class="math display">\[
+P(w_{t+1}\mid w_t)
+\]</span></p>
+<p>rather than something more like</p>
+<p><span class="math display">\[
+P(w_{t+1}\mid w_1,w_2,\ldots,w_t)
+\]</span></p>
+<p>That distinction—being able to use a much larger <strong>context</strong>—will eventually lead us to attention and transformers.</p>
+<hr>
+</section>
+<section id="a-three-word-model" class="level2">
+<h2 class="anchored" data-anchor-id="a-three-word-model">14. A three-word model</h2>
+<p>Before jumping to neural networks, it is useful to see an obvious way to give our model more context.</p>
+<p>Instead of predicting the next word from one previous word:</p>
+<pre class="text"><code>cases → increased</code></pre>
+<p>we could predict from two previous words:</p>
+<pre class="text"><code>malaria cases → increased</code></pre>
+<p>This is called a <strong>trigram model</strong>.</p>
+<p>Create three-token windows:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb71"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb71-1"><a href="#cb71-1" aria-hidden="true" tabindex="-1"></a>trigrams <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb71-2"><a href="#cb71-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">word1 =</span> <span class="fu">head</span>(tokens_eos, <span class="sc">-</span><span class="dv">2</span>),</span>
+<span id="cb71-3"><a href="#cb71-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">word2 =</span> tokens_eos[<span class="dv">2</span><span class="sc">:</span>(<span class="fu">length</span>(tokens_eos) <span class="sc">-</span> <span class="dv">1</span>)],</span>
+<span id="cb71-4"><a href="#cb71-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">next_token =</span> <span class="fu">tail</span>(tokens_eos, <span class="sc">-</span><span class="dv">2</span>)</span>
+<span id="cb71-5"><a href="#cb71-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb71-6"><a href="#cb71-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb71-7"><a href="#cb71-7" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(trigrams, <span class="dv">15</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>       word1     word2 next_token
+1    malaria     cases  increased
+2      cases increased     during
+3  increased    during        the
+4     during       the      rainy
+5        the     rainy     season
+6      rainy    season      &lt;EOS&gt;
+7     season     &lt;EOS&gt;    malaria
+8      &lt;EOS&gt;   malaria      cases
+9    malaria     cases  decreased
+10     cases decreased     during
+11 decreased    during        the
+12    during       the        dry
+13       the       dry     season
+14       dry    season      &lt;EOS&gt;
+15    season     &lt;EOS&gt;    malaria</code></pre>
+</div>
+</div>
+<p>Compare the information available to the two models:</p>
+<pre class="text"><code>BIGRAM
+
+cases → ?
+
+TRIGRAM
+
+malaria cases → ?</code></pre>
+<p>The trigram has more context.</p>
+<section id="stop-and-think-2" class="level3">
+<h3 class="anchored" data-anchor-id="stop-and-think-2">Stop and think</h3>
+<p>Why not simply solve language modeling by remembering the previous 10, 100, or 1,000 words as one enormous lookup table?</p>
+<p>Think about how many possible combinations of words there would be.</p>
+<p>This problem will become one of the motivations for <strong>learned representations, embeddings, and attention</strong>.</p>
+<hr>
+</section>
+</section>
+<section id="key-concepts-from-lesson-1" class="level2">
+<h2 class="anchored" data-anchor-id="key-concepts-from-lesson-1">15. Key concepts from Lesson 1</h2>
+<p>You should now have an intuitive understanding of these ideas:</p>
+<p><strong>Corpus</strong><br>
+The text used to train a language model.</p>
+<p><strong>Token</strong><br>
+A unit of text processed by the model. We used whole words, although modern LLMs generally use subword tokens.</p>
+<p><strong>Vocabulary</strong><br>
+The set of possible tokens.</p>
+<p><strong>Bigram model</strong><br>
+A language model that predicts the next token using one previous token.</p>
+<p><strong>Conditional probability</strong></p>
+<p><span class="math display">\[
+P(\text{next token}\mid\text{context})
+\]</span></p>
+<p><strong>Sampling</strong><br>
+Selecting a token according to the model’s predicted probability distribution.</p>
+<p><strong>Generation</strong><br>
+Repeatedly predicting a token, adding it to the sequence, and predicting again.</p>
+<p><strong>Context</strong><br>
+The preceding information available to the model when making its next prediction.</p>
+<p><strong>Special token</strong><br>
+A token with a structural purpose, such as our <code>&lt;EOS&gt;</code> end-of-sequence token.</p>
+<hr>
+</section>
+<section id="connection-to-a-modern-llm" class="level2">
+<h2 class="anchored" data-anchor-id="connection-to-a-modern-llm">16. Connection to a modern LLM</h2>
+<p>Our model does this:</p>
+<pre class="text"><code>previous token
+      ↓
+probability table
+      ↓
+probabilities for next token
+      ↓
+sample
+      ↓
+next token</code></pre>
+<p>A GPT-style transformer does approximately:</p>
+<pre class="text"><code>many previous tokens
+      ↓
+token embeddings
+      ↓
+positional information
+      ↓
+many transformer layers
+      ↓
+attention + neural networks
+      ↓
+probabilities across a large vocabulary
+      ↓
+decoding / sampling
+      ↓
+next token</code></pre>
+<p>The fundamental task has not changed.</p>
+<p>The machinery used to calculate the probabilities has.</p>
+<hr>
+</section>
+<section id="exercises" class="level2">
+<h2 class="anchored" data-anchor-id="exercises">Exercises</h2>
+<p>These are experiments, not tests. Change things and see what happens.</p>
+<section id="exercise-1" class="level3">
+<h3 class="anchored" data-anchor-id="exercise-1">Exercise 1</h3>
+<p>Run:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb76"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb76-1"><a href="#cb76-1" aria-hidden="true" tabindex="-1"></a><span class="fu">replicate</span>(<span class="dv">20</span>, <span class="fu">generate_sentence</span>(<span class="st">"malaria"</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code> [1] "malaria cases increased during the dry season"         
+ [2] "malaria cases increased during the dry season"         
+ [3] "malaria transmission increased during the dry season"  
+ [4] "malaria transmission decreased during the dry season"  
+ [5] "malaria cases increased during the rainy season"       
+ [6] "malaria cases decreased during the dry season"         
+ [7] "malaria transmission decreased during the dry season"  
+ [8] "malaria cases increased during the dry season"         
+ [9] "malaria transmission increased during the dry season"  
+[10] "malaria transmission decreased during the dry season"  
+[11] "malaria cases increased during the dry season"         
+[12] "malaria transmission increased during the rainy season"
+[13] "malaria cases decreased during the rainy season"       
+[14] "malaria cases decreased during the rainy season"       
+[15] "malaria transmission increased during the rainy season"
+[16] "malaria transmission decreased during the dry season"  
+[17] "malaria transmission increased during the dry season"  
+[18] "malaria transmission increased during the dry season"  
+[19] "malaria transmission decreased during the dry season"  
+[20] "malaria cases increased during the rainy season"       </code></pre>
+</div>
+</div>
+<p>How many unique sentences do you get?</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb78"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb78-1"><a href="#cb78-1" aria-hidden="true" tabindex="-1"></a>generated <span class="ot">&lt;-</span> <span class="fu">replicate</span>(</span>
+<span id="cb78-2"><a href="#cb78-2" aria-hidden="true" tabindex="-1"></a>  <span class="dv">20</span>,</span>
+<span id="cb78-3"><a href="#cb78-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">generate_sentence</span>(<span class="st">"malaria"</span>)</span>
+<span id="cb78-4"><a href="#cb78-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb78-5"><a href="#cb78-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb78-6"><a href="#cb78-6" aria-hidden="true" tabindex="-1"></a><span class="fu">length</span>(<span class="fu">unique</span>(generated))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 7</code></pre>
+</div>
+</div>
+</section>
+<section id="exercise-2" class="level3">
+<h3 class="anchored" data-anchor-id="exercise-2">Exercise 2</h3>
+<p>Change the training corpus so that <code>increased</code> occurs much more frequently than <code>decreased</code>.</p>
+<p>Retrain the model and inspect:</p>
+<div class="sourceCode" id="cb80"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb80-1"><a href="#cb80-1" aria-hidden="true" tabindex="-1"></a><span class="fu">subset</span>(counts_eos, current <span class="sc">==</span> <span class="st">"cases"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Does the probability change as expected?</p>
+<p>You can undo your changes afterward.</p>
+</section>
+<section id="exercise-3" class="level3">
+<h3 class="anchored" data-anchor-id="exercise-3">Exercise 3</h3>
+<p>Try starting generation with:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb81"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb81-1"><a href="#cb81-1" aria-hidden="true" tabindex="-1"></a><span class="fu">generate_sentence</span>(<span class="st">"during"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "during the rainy season"</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb83"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb83-1"><a href="#cb83-1" aria-hidden="true" tabindex="-1"></a><span class="fu">generate_sentence</span>(<span class="st">"rainy"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "rainy season"</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb85"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb85-1"><a href="#cb85-1" aria-hidden="true" tabindex="-1"></a><span class="fu">generate_sentence</span>(<span class="st">"unknown"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "unknown"</code></pre>
+</div>
+</div>
+<p>Explain why each behaves the way it does.</p>
+</section>
+<section id="exercise-4-conceptual" class="level3">
+<h3 class="anchored" data-anchor-id="exercise-4-conceptual">Exercise 4 — conceptual</h3>
+<p>Suppose our training corpus contained:</p>
+<pre class="text"><code>the mosquito bit the person
+the dog bit the person
+the person fed the dog</code></pre>
+<p>Would a bigram model understand the difference between a mosquito and a dog?</p>
+<p>What exactly would it have learned?</p>
+<hr>
+</section>
+</section>
+<section id="what-comes-next" class="level2">
+<h2 class="anchored" data-anchor-id="what-comes-next">What comes next</h2>
+<p>Our first model treated words as tokens.</p>
+<p>Modern LLMs do something more interesting. Words may be one token, several tokens, or parts shared with many other words.</p>
+<p>In <strong>Lesson 2 — Tokenization</strong>, we will investigate:</p>
+<ul>
+<li>why whole-word vocabularies are problematic;</li>
+<li>how text becomes integer token IDs;</li>
+<li>why an LLM can handle words it has never seen;</li>
+<li>subword tokenization;</li>
+<li>vocabulary size;</li>
+<li>and what tokenization has to do with model cost and context length.</li>
+</ul>
+<p>After that, we will turn token IDs into <strong>embeddings</strong>, which is our first major step toward a neural language model.</p>
+</section>
+
+</main>
+<!-- /main column -->
+<script id="quarto-html-after-body" type="application/javascript">
+window.document.addEventListener("DOMContentLoaded", function (event) {
+  const toggleBodyColorMode = (bsSheetEl) => {
+    const mode = bsSheetEl.getAttribute("data-mode");
+    const bodyEl = window.document.querySelector("body");
+    if (mode === "dark") {
+      bodyEl.classList.add("quarto-dark");
+      bodyEl.classList.remove("quarto-light");
+    } else {
+      bodyEl.classList.add("quarto-light");
+      bodyEl.classList.remove("quarto-dark");
+    }
+  }
+  const toggleBodyColorPrimary = () => {
+    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
+    if (bsSheetEl) {
+      toggleBodyColorMode(bsSheetEl);
+    }
+  }
+  toggleBodyColorPrimary();  
+  const icon = "";
+  const anchorJS = new window.AnchorJS();
+  anchorJS.options = {
+    placement: 'right',
+    icon: icon
+  };
+  anchorJS.add('.anchored');
+  const isCodeAnnotation = (el) => {
+    for (const clz of el.classList) {
+      if (clz.startsWith('code-annotation-')) {                     
+        return true;
+      }
+    }
+    return false;
+  }
+  const onCopySuccess = function(e) {
+    // button target
+    const button = e.trigger;
+    // don't keep focus
+    button.blur();
+    // flash "checked"
+    button.classList.add('code-copy-button-checked');
+    var currentTitle = button.getAttribute("title");
+    button.setAttribute("title", "Copied!");
+    let tooltip;
+    if (window.bootstrap) {
+      button.setAttribute("data-bs-toggle", "tooltip");
+      button.setAttribute("data-bs-placement", "left");
+      button.setAttribute("data-bs-title", "Copied!");
+      tooltip = new bootstrap.Tooltip(button, 
+        { trigger: "manual", 
+          customClass: "code-copy-button-tooltip",
+          offset: [0, -8]});
+      tooltip.show();    
+    }
+    setTimeout(function() {
+      if (tooltip) {
+        tooltip.hide();
+        button.removeAttribute("data-bs-title");
+        button.removeAttribute("data-bs-toggle");
+        button.removeAttribute("data-bs-placement");
+      }
+      button.setAttribute("title", currentTitle);
+      button.classList.remove('code-copy-button-checked');
+    }, 1000);
+    // clear code selection
+    e.clearSelection();
+  }
+  const getTextToCopy = function(trigger) {
+      const codeEl = trigger.previousElementSibling.cloneNode(true);
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+  }
+  const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+    text: getTextToCopy
+  });
+  clipboard.on('success', onCopySuccess);
+  if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+    const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+      text: getTextToCopy,
+      container: window.document.getElementById('quarto-embedded-source-code-modal')
+    });
+    clipboardModal.on('success', onCopySuccess);
+  }
+    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+    var mailtoRegex = new RegExp(/^mailto:/);
+      var filterRegex = new RegExp('/' + window.location.host + '/');
+    var isInternal = (href) => {
+        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+    }
+    // Inspect non-navigation links and adorn them if external
+ 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+    for (var i=0; i<links.length; i++) {
+      const link = links[i];
+      if (!isInternal(link.href)) {
+        // undo the damage that might have been done by quarto-nav.js in the case of
+        // links that we want to consider external
+        if (link.dataset.originalHref !== undefined) {
+          link.href = link.dataset.originalHref;
+        }
+      }
+    }
+  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+    const config = {
+      allowHTML: true,
+      maxWidth: 500,
+      delay: 100,
+      arrow: false,
+      appendTo: function(el) {
+          return el.parentElement;
+      },
+      interactive: true,
+      interactiveBorder: 10,
+      theme: 'quarto',
+      placement: 'bottom-start',
+    };
+    if (contentFn) {
+      config.content = contentFn;
+    }
+    if (onTriggerFn) {
+      config.onTrigger = onTriggerFn;
+    }
+    if (onUntriggerFn) {
+      config.onUntrigger = onUntriggerFn;
+    }
+    window.tippy(el, config); 
+  }
+  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+  for (var i=0; i<noterefs.length; i++) {
+    const ref = noterefs[i];
+    tippyHover(ref, function() {
+      // use id or data attribute instead here
+      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+      try { href = new URL(href).hash; } catch {}
+      const id = href.replace(/^#\/?/, "");
+      const note = window.document.getElementById(id);
+      if (note) {
+        return note.innerHTML;
+      } else {
+        return "";
+      }
+    });
+  }
+  const xrefs = window.document.querySelectorAll('a.quarto-xref');
+  const processXRef = (id, note) => {
+    // Strip column container classes
+    const stripColumnClz = (el) => {
+      el.classList.remove("page-full", "page-columns");
+      if (el.children) {
+        for (const child of el.children) {
+          stripColumnClz(child);
+        }
+      }
+    }
+    stripColumnClz(note)
+    if (id === null || id.startsWith('sec-')) {
+      // Special case sections, only their first couple elements
+      const container = document.createElement("div");
+      if (note.children && note.children.length > 2) {
+        container.appendChild(note.children[0].cloneNode(true));
+        for (let i = 1; i < note.children.length; i++) {
+          const child = note.children[i];
+          if (child.tagName === "P" && child.innerText === "") {
+            continue;
+          } else {
+            container.appendChild(child.cloneNode(true));
+            break;
+          }
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(container);
+        }
+        return container.innerHTML
+      } else {
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        return note.innerHTML;
+      }
+    } else {
+      // Remove any anchor links if they are present
+      const anchorLink = note.querySelector('a.anchorjs-link');
+      if (anchorLink) {
+        anchorLink.remove();
+      }
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(note);
+      }
+      if (note.classList.contains("callout")) {
+        return note.outerHTML;
+      } else {
+        return note.innerHTML;
+      }
+    }
+  }
+  for (var i=0; i<xrefs.length; i++) {
+    const xref = xrefs[i];
+    tippyHover(xref, undefined, function(instance) {
+      instance.disable();
+      let url = xref.getAttribute('href');
+      let hash = undefined; 
+      if (url.startsWith('#')) {
+        hash = url;
+      } else {
+        try { hash = new URL(url).hash; } catch {}
+      }
+      if (hash) {
+        const id = hash.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note !== null) {
+          try {
+            const html = processXRef(id, note.cloneNode(true));
+            instance.setContent(html);
+          } finally {
+            instance.enable();
+            instance.show();
+          }
+        } else {
+          // See if we can fetch this
+          fetch(url.split('#')[0])
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.getElementById(id);
+            if (note !== null) {
+              const html = processXRef(id, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      } else {
+        // See if we can fetch a full url (with no hash to target)
+        // This is a special case and we should probably do some content thinning / targeting
+        fetch(url)
+        .then(res => res.text())
+        .then(html => {
+          const parser = new DOMParser();
+          const htmlDoc = parser.parseFromString(html, "text/html");
+          const note = htmlDoc.querySelector('main.content');
+          if (note !== null) {
+            // This should only happen for chapter cross references
+            // (since there is no id in the URL)
+            // remove the first header
+            if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+              note.children[0].remove();
+            }
+            const html = processXRef(null, note);
+            instance.setContent(html);
+          } 
+        }).finally(() => {
+          instance.enable();
+          instance.show();
+        });
+      }
+    }, function(instance) {
+    });
+  }
+      let selectedAnnoteEl;
+      const selectorForAnnotation = ( cell, annotation) => {
+        let cellAttr = 'data-code-cell="' + cell + '"';
+        let lineAttr = 'data-code-annotation="' +  annotation + '"';
+        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+        return selector;
+      }
+      const selectCodeLines = (annoteEl) => {
+        const doc = window.document;
+        const targetCell = annoteEl.getAttribute("data-target-cell");
+        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+        const lineIds = lines.map((line) => {
+          return targetCell + "-" + line;
+        })
+        let top = null;
+        let height = null;
+        let parent = null;
+        if (lineIds.length > 0) {
+            //compute the position of the single el (top and bottom and make a div)
+            const el = window.document.getElementById(lineIds[0]);
+            top = el.offsetTop;
+            height = el.offsetHeight;
+            parent = el.parentElement.parentElement;
+          if (lineIds.length > 1) {
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+            height = bottom - top;
+          }
+          if (top !== null && height !== null && parent !== null) {
+            // cook up a div (if necessary) and position it 
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            div.style.top = top - 2 + "px";
+            div.style.height = height + 4 + "px";
+            div.style.left = 0;
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            gutterDiv.style.top = top - 2 + "px";
+            gutterDiv.style.height = height + 4 + "px";
+          }
+          selectedAnnoteEl = annoteEl;
+        }
+      };
+      const unselectCodeLines = () => {
+        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+        elementsIds.forEach((elId) => {
+          const div = window.document.getElementById(elId);
+          if (div) {
+            div.remove();
+          }
+        });
+        selectedAnnoteEl = undefined;
+      };
+        // Handle positioning of the toggle
+    window.addEventListener(
+      "resize",
+      throttle(() => {
+        elRect = undefined;
+        if (selectedAnnoteEl) {
+          selectCodeLines(selectedAnnoteEl);
+        }
+      }, 10)
+    );
+    function throttle(fn, ms) {
+    let throttle = false;
+    let timer;
+      return (...args) => {
+        if(!throttle) { // first call gets through
+            fn.apply(this, args);
+            throttle = true;
+        } else { // all the others get throttled
+            if(timer) clearTimeout(timer); // cancel #2
+            timer = setTimeout(() => {
+              fn.apply(this, args);
+              timer = throttle = false;
+            }, ms);
+        }
+      };
+    }
+      // Attach click handler to the DT
+      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+      for (const annoteDlNode of annoteDls) {
+        annoteDlNode.addEventListener('click', (event) => {
+          const clickedEl = event.target;
+          if (clickedEl !== selectedAnnoteEl) {
+            unselectCodeLines();
+            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+            if (activeEl) {
+              activeEl.classList.remove('code-annotation-active');
+            }
+            selectCodeLines(clickedEl);
+            clickedEl.classList.add('code-annotation-active');
+          } else {
+            // Unselect the line
+            unselectCodeLines();
+            clickedEl.classList.remove('code-annotation-active');
+          }
+        });
+      }
+  const findCites = (el) => {
+    const parentEl = el.parentElement;
+    if (parentEl) {
+      const cites = parentEl.dataset.cites;
+      if (cites) {
+        return {
+          el,
+          cites: cites.split(' ')
+        };
+      } else {
+        return findCites(el.parentElement)
+      }
+    } else {
+      return undefined;
+    }
+  };
+  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+  for (var i=0; i<bibliorefs.length; i++) {
+    const ref = bibliorefs[i];
+    const citeInfo = findCites(ref);
+    if (citeInfo) {
+      tippyHover(citeInfo.el, function() {
+        var popup = window.document.createElement('div');
+        citeInfo.cites.forEach(function(cite) {
+          var citeDiv = window.document.createElement('div');
+          citeDiv.classList.add('hanging-indent');
+          citeDiv.classList.add('csl-entry');
+          var biblioDiv = window.document.getElementById('ref-' + cite);
+          if (biblioDiv) {
+            citeDiv.innerHTML = biblioDiv.innerHTML;
+          }
+          popup.appendChild(citeDiv);
+        });
+        return popup.innerHTML;
+      });
+    }
+  }
+});
+</script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
