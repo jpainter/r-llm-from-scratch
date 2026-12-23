@@ -1,0 +1,272 @@
+---
+title: "2 — Tokenization"
+subtitle: "Building an LLM from Scratch in R"
+format:
+  html:
+    toc: true
+    code-fold: false
+execute:
+  echo: true
+---
+
+## Goal
+
+In Lesson 1 we predicted the next word using a table of probabilities. Modern language models predict tokens, which need not be whole words. Today we will build several tokenizers, assign integer IDs, and learn a miniature version of byte-pair encoding (BPE). Everything uses base R; no packages or previous lesson objects are required. Allow about 60 minutes. Run each chunk in order in Positron.
+
+## 1. Words as tokens
+
+```{r}
+sentences <- c(
+  "malaria cases increased during the rainy season",
+  "malaria cases decreased during the dry season",
+  "malaria transmission increased during the rainy season",
+  "malaria transmission decreased during the dry season"
+)
+words <- strsplit(paste(sentences, collapse = " "), "\\s+")[[1]]
+words
+length(words)
+length(unique(words))
+```
+
+The vocabulary is the set of distinct tokens. The sequence contains repeated tokens. These are different quantities: vocabulary size determines the number of possible outputs, while sequence length determines how much context is processed.
+
+## 2. Tokens become integers
+
+```{r}
+vocab <- c("<UNK>", "<EOS>", sort(unique(words)))
+lookup <- data.frame(id = seq_along(vocab) - 1L, token = vocab)
+lookup
+```
+
+We use zero-based token IDs to resemble many real tokenizers. R indexes vectors starting at one, so we must add one when looking up an ID. IDs are labels, not quantities: token 8 is not twice token 4.
+
+```{r}
+encode_words <- function(x) {
+  tokens <- strsplit(x, "\\s+")[[1]]
+  match(tokens, vocab, nomatch = 1L) - 1L
+}
+decode_words <- function(ids) {
+  paste(vocab[ids + 1L], collapse = " ")
+}
+ids <- encode_words(sentences[1])
+ids
+decode_words(ids)
+stopifnot(identical(decode_words(ids), sentences[1]))
+```
+
+### Try it: unseen words
+
+```{r}
+ids <- encode_words("malaria cases declined sharply")
+ids
+decode_words(ids)
+```
+
+The unknown words become `<UNK>`. Their original spelling is lost. Adding every possible word to the vocabulary is impractical, especially for names, technical terminology, spelling variants and multiple languages. Also, our whitespace tokenizer cannot preserve repeated spaces exactly.
+
+## 3. Character tokenization
+
+```{r}
+characters <- function(x) strsplit(enc2utf8(x), "", fixed = TRUE)[[1]]
+characters("malaria")
+characters("malaria cases")
+length(characters(sentences[1]))
+```
+
+A character vocabulary is smaller than a word vocabulary for typical English text, but sequences are longer. Unicode also contains many possible characters. A character is not necessarily a single visible glyph: combining accents can occupy separate code points.
+
+## 4. Byte tokenization
+
+Computers represent text as bytes. UTF-8 encodes Unicode using one to four bytes per code point. A byte vocabulary has only 256 possible values.
+
+```{r}
+encode_bytes <- function(x) as.integer(charToRaw(enc2utf8(x)))
+decode_bytes <- function(ids) {
+  stopifnot(all(ids >= 0 & ids <= 255 & ids == floor(ids)))
+  enc2utf8(rawToChar(as.raw(ids)))
+}
+encode_bytes("malaria")
+encode_bytes("café")
+decode_bytes(encode_bytes("café"))
+stopifnot(identical(decode_bytes(encode_bytes("malaria  cases!")),
+                    "malaria  cases!"))
+```
+
+Unlike our word tokenizer, byte encoding preserves punctuation and whitespace and can represent unseen text. The decoder expects a complete valid UTF-8 sequence, not an arbitrary fragment. Some individual byte tokens cannot be displayed as characters on their own.
+
+### Compare sequence lengths
+
+```{r}
+x <- "Malaria cases increased in café districts."
+data.frame(
+  method = c("words", "characters", "bytes"),
+  tokens = c(length(strsplit(x, "\\s+")[[1]]),
+             length(characters(x)), length(encode_bytes(x)))
+)
+```
+
+## 5. Subwords: a compromise
+
+Imagine representing `transmission` using reusable pieces such as `trans` and `mission`. This is only an illustration, not a claim about any particular production tokenizer. A learned subword vocabulary balances sequence length and vocabulary size.
+
+Byte-pair encoding repeatedly merges a frequently occurring adjacent pair of tokens. We will implement a simplified **byte-level BPE**. Unlike many production implementations, ours learns over whole sentences without pre-tokenization rules and never merges across sentence boundaries. Spaces are ordinary bytes, so merges can include spaces.
+
+## 6. Count adjacent pairs
+
+Represent each sentence as a vector of byte IDs. Reserve IDs 0–255 for bytes; new merged tokens start at 256.
+
+```{r}
+sequences <- lapply(sentences, encode_bytes)
+pair_keys <- function(x) {
+  if (length(x) < 2L) return(character())
+  paste(head(x, -1L), tail(x, -1L), sep = ":")
+}
+pair_counts <- function(seqs) {
+  sort(table(unlist(lapply(seqs, pair_keys))), decreasing = TRUE)
+}
+head(pair_counts(sequences), 10)
+```
+
+A pair such as `109:97` represents the bytes for `ma`. Counts include overlapping occurrences; replacement below is non-overlapping.
+
+## 7. Merge one pair
+
+```{r}
+merge_pair <- function(x, left, right, new_id) {
+  out <- integer()
+  i <- 1L
+  while (i <= length(x)) {
+    if (i < length(x) && x[i] == left && x[i + 1L] == right) {
+      out <- c(out, new_id)
+      i <- i + 2L
+    } else {
+      out <- c(out, x[i])
+      i <- i + 1L
+    }
+  }
+  out
+}
+merge_pair(c(109L, 97L, 109L, 97L), 109L, 97L, 256L)
+```
+
+Expected result: `256 256`. Each merged token replaces two adjacent tokens.
+
+## 8. Train a tokenizer
+
+```{r}
+train_bpe <- function(texts, n_merges = 30L) {
+  seqs <- lapply(texts, encode_bytes)
+  merges <- data.frame(left = integer(), right = integer(), id = integer())
+  pieces <- lapply(0:255, function(x) x)
+  for (step in seq_len(n_merges)) {
+    counts <- pair_counts(seqs)
+    if (!length(counts) || max(counts) < 2L) break
+    # Resolve ties deterministically using the order returned by table/sort.
+    pair <- as.integer(strsplit(names(counts)[1], ":", fixed = TRUE)[[1]])
+    id <- 255L + step
+    merges <- rbind(merges, data.frame(left = pair[1], right = pair[2], id = id))
+    pieces[[id + 1L]] <- c(pieces[[pair[1] + 1L]], pieces[[pair[2] + 1L]])
+    seqs <- lapply(seqs, merge_pair, left = pair[1], right = pair[2], new_id = id)
+  }
+  list(merges = merges, pieces = pieces, sequences = seqs)
+}
+bpe <- train_bpe(sentences, 30L)
+head(bpe$merges, 10)
+length(bpe$pieces)
+```
+
+The learned parameters here are the merge rules and their order, not neural network weights. Training the tokenizer is separate from training the language model.
+
+```{r}
+# Show the bytes of each learned token as readable ASCII text for this corpus.
+data.frame(id = bpe$merges$id,
+           piece = vapply(bpe$pieces[bpe$merges$id + 1L], decode_bytes, character(1)))
+```
+
+This display works because our training corpus is ASCII. For general Unicode, individual pieces may contain incomplete UTF-8 sequences; display their byte values instead.
+
+## 9. Encode new text using the learned rules
+
+Do not train again on the new text. Apply the existing rules in their learned order.
+
+```{r}
+encode_bpe <- function(text, model) {
+  ids <- encode_bytes(text)
+  for (i in seq_len(nrow(model$merges))) {
+    rule <- model$merges[i, ]
+    ids <- merge_pair(ids, rule$left, rule$right, rule$id)
+  }
+  ids
+}
+decode_bpe <- function(ids, model) {
+  bytes <- unlist(model$pieces[ids + 1L], use.names = FALSE)
+  decode_bytes(bytes)
+}
+x <- "malaria cases declined sharply"
+ids <- encode_bpe(x, bpe)
+ids
+decode_bpe(ids, bpe)
+stopifnot(identical(decode_bpe(ids, bpe), x))
+stopifnot(identical(encode_bpe(sentences[1], bpe), bpe$sequences[[1]]))
+```
+
+### Inspect the pieces
+
+```{r}
+data.frame(id = ids,
+           piece = vapply(bpe$pieces[ids + 1L], decode_bytes, character(1)))
+```
+
+Even though `declined sharply` was absent from training, the tokenizer can encode it using existing pieces and individual bytes. This does not mean the language model understands those words.
+
+```{r}
+x <- "Malaria à Nairobi — 25%"
+stopifnot(identical(decode_bpe(encode_bpe(x, bpe), bpe), enc2utf8(x)))
+```
+
+## 10. Experiment with vocabulary size
+
+```{r}
+comparison <- do.call(rbind, lapply(c(0L, 5L, 15L, 30L, 60L), function(n) {
+  model <- train_bpe(sentences, n)
+  data.frame(requested_merges = n,
+             actual_merges = nrow(model$merges),
+             vocabulary_size = length(model$pieces),
+             training_tokens = sum(lengths(model$sequences)),
+             new_text_tokens = length(encode_bpe("malaria cases declined sharply", model)))
+}))
+comparison
+plot(comparison$vocabulary_size, comparison$training_tokens,
+     type = "b", xlab = "Vocabulary size", ylab = "Training sequence tokens")
+```
+
+Stop and think: why might a larger vocabulary reduce the number of tokens but increase the number of model parameters? Why might compression on training text not generalize equally well to new text?
+
+## 11. Context length and cost
+
+A context window is measured in tokens, not words. If a model can accept 8,000 tokens, the amount of text that fits depends on the tokenizer and the text itself. Tokenization can affect inference cost, sequence length, and how efficiently different languages are represented. In conventional full self-attention, the number of token-to-token attention scores grows quadratically with sequence length. Real implementations may optimize this.
+
+## 12. Exercises
+
+1. Compare encoding `malaria`, `Malaria`, `malarias`, and `antimalarial` with the trained BPE model. Explain the differences.
+2. Add repeated examples of `artemisinin` to the corpus and retrain. Inspect the learned pieces. Does the tokenizer now compress that word better?
+3. Encode a sentence containing punctuation, multiple spaces and accented characters. Verify that decoding recovers it exactly.
+4. Compare the word tokenizer and BPE on an unfamiliar sentence. Which loses information? Which uses fewer tokens?
+5. Explain why a tokenizer's ability to encode a novel word is different from an LLM's ability to reason about its meaning.
+
+## 13. Bridge to embeddings
+
+We now have integer token IDs. But a neural network needs numerical representations that it can learn from. An ID is just an index into a vocabulary; it carries no inherent meaning.
+
+```{r}
+set.seed(42)
+embedding_table <- matrix(rnorm(length(bpe$pieces) * 4), ncol = 4)
+ids <- encode_bpe("malaria", bpe)
+embedding_table[ids + 1L, , drop = FALSE]
+```
+
+Each token now selects a row containing four numbers. These numbers are random, not learned, and do not yet represent meaning. In Lesson 3 we will explore how such vectors can become useful through training.
+
+## Summary
+
+Tokenization converts text into a sequence of discrete IDs. Word tokenization is simple but struggles with unseen words. Byte tokenization is reversible and universal for valid UTF-8 text but can produce long sequences. BPE learns reusable pieces that often shorten sequences. The tokenizer and language model are distinct components: one defines the symbols, the other learns to predict them.
